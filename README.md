@@ -9,64 +9,64 @@ cd C:\Users\<имя_пользователя>
 ```
 
 2. Клонируйте репозиторий:
-
 ```bash
 git clone https://github.com/byrilo/session-predictor
+```
 
+3. Выберите папку проекта:
+```bash
 cd session-predictor
 ```
 
-3. Создайте и активируйте виртуальное окружение:
-
+4. Создайте и активируйте виртуальное окружение:
 ```bash
 python -m venv venv
-
+```
+```bash
 source venv/Scripts/activate
 ```
 
-4. Установите необходимые библиотеки:
-
+5. Установите необходимые библиотеки:
 ```bash
 pip install -r requirements.txt
 ```
 
-5. Запустите приложение:
-
+6. Запустите приложение:
 ```bash
 python -m main
 ```
 ## Для windows powershell, windows cmd
 
 1.  Выберите папку, куда склонируется репозиторий, например:
-```bash
+```powershell
 cd C:\Users\<имя_пользователя>
 ```
 
 2. Клонируйте репозиторий:
-
-```bash
+```powershell
 git clone https://github.com/byrilo/session-predictor
+```
 
+3. Выберите папку проекта:
+```powershell
 cd session-predictor
 ```
 
-3. Создайте и активируйте виртуальное окружение:
-
-```bash
+4. Создайте и активируйте виртуальное окружение:
+```powershell
 python -m venv venv
-
+```
+```powershell
 venv\Scripts\activate.bat
 ```
 
-4. Установите необходимые библиотеки:
-
-```bash
+5. Установите необходимые библиотеки:
+```powershell
 pip install -r requirements.txt
 ```
 
-5. Запустите приложение:
-
-```bash
+6. Запустите приложение:
+```powershell
 python -m main
 ```
 
