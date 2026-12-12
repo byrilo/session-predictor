@@ -51,4 +51,34 @@ def analyze_base_score(
 
     return pearson_r, fig
 
-# БЛОК ДЛЯ ТЕСТА (пока пустой)
+# БЛОК ДЛЯ ГЕНЕРАЦИИ ГИСТОГРАММЫ
+if __name__ == "__main__":
+    np.random.seed(42)
+    sample_size = 1000
+    all_base_scores = []
+    all_results = []
+
+    for _ in range(sample_size):
+        hours = np.random.uniform(0.5, 6.0)
+        learned = np.random.randint(1, 31)
+        missed = np.random.randint(0, 15)
+
+        _, res, scores = monte_carlo(
+            subject="Математика",
+            has_debts=False,
+            hours_per_day=hours,
+            missed_lectures=missed,
+            total_tickets=30,
+            learned_tickets=learned,
+            simulations=1,
+        )
+        all_base_scores.append(scores[0])
+        all_results.append(res[0])
+
+    pearson_r, _ = analyze_base_score(
+        base_scores=np.array(all_base_scores),
+        binary_results=np.array(all_results),
+        save_path="base_score_hist.png",
+        show_plot=True,
+    )
+    print(f"Коэффициент корреляции Пирсона (по выборке студентов): {pearson_r:.4f}")
