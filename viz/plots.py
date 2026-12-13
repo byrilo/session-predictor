@@ -4,13 +4,18 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
+from viz.visualization import build_figures as build_variants_figures
+from stats.analysis import build_population_figure
+
 # Цвета
 COLOR_NORMAL = "#4c8bc4"
 COLOR_BAD = "#d9534f"
 COLOR_GOOD = "#5cb85c"
 
-# Для торнадо: короткий прогон и одинаковый seed во всех прогонах,
-# чтобы шум совпадал и разница вероятностей не была шумом
+# Для торнадо: одинаковый seed во всех прогонах, чтобы шум совпадал
+# и разница вероятностей не была шумом. Количество итераций и seed
+# должны совпадать с основным прогоном - тогда базовая вероятность
+# в торнадо равна вероятности сессии в окне
 SENS_SIMULATIONS = 10000
 SENS_SEED = 12345
 
@@ -44,6 +49,10 @@ def independent_distribution(probs):
     return pmf
 
 
+# Подписи на графиках не стоят поверх данных: легенды - под графиком
+# (за пределами осей), поясняющие строки - в заголовке над осями.
+# Названия диаграмм вынесены в названия вкладок окна
+
 # ---------- Диаграмма 1: вероятности по экзаменам ----------
 def plot_exam_probabilities(session_params_list, results):
     probs = exam_probabilities(results)
@@ -69,13 +78,12 @@ def plot_exam_probabilities(session_params_list, results):
     ax.set_xticklabels(labels, fontsize=8 if m <= 6 else 7)
     ax.set_ylim(0, 1.1)
     ax.set_ylabel("Вероятность сдачи")
-    ax.set_title("Вероятность сдачи по экзаменам")
     ax.grid(axis="y", linestyle="--", alpha=0.5)
     ax.set_axisbelow(True)
 
     if m > 1:
-        ax.legend(handles=[Patch(color=COLOR_BAD, label="Самый слабый экзамен")],
-                  loc="lower right")
+        fig.legend(handles=[Patch(color=COLOR_BAD, label="Самый слабый экзамен")],
+                   loc="outside lower center", fontsize=10)
     return fig
 
 
@@ -96,26 +104,26 @@ def plot_count_distribution(results):
     ax.plot(ks, naive_pmf, "o--", color="black",
             label="Независимые экзамены (аналитически)")
 
-    # Подписи над столбцами, даже если столбец почти нулевой
-    for k, p in zip(ks, pmf):
-        ax.text(k, p + 0.005, f"{p * 100:.1f}%", ha="center", va="bottom", fontsize=9)
+    # Подписи над столбцами и над точками линии: ставим выше и того и другого,
+    # чтобы они не ложились на линию
+    for k, p, q in zip(ks, pmf, naive_pmf):
+        ax.annotate(f"{p * 100:.1f}%", (k, max(p, q)), xytext=(0, 7),
+                    textcoords="offset points", ha="center", va="bottom", fontsize=9)
 
-    ax.set_ylim(0, max(pmf.max(), naive_pmf.max()) * 1.4 + 0.02)
+    ax.set_ylim(0, max(pmf.max(), naive_pmf.max()) * 1.2 + 0.02)
     ax.set_xticks(ks)
     ax.set_xlabel("Сколько экзаменов сдано (K)")
     ax.set_ylabel("Вероятность P(K = k)")
-    ax.set_title("Распределение числа сданных экзаменов")
     ax.grid(axis="y", linestyle="--", alpha=0.5)
     ax.set_axisbelow(True)
-    ax.legend(loc="upper left", fontsize=9)
 
-    ax.text(
-        0.98, 0.95,
-        f"P(сессия) = {pmf[m]:.2f}\n" + r"наивная $\prod p_i$" + f" = {naive_pmf[m]:.2f}",
-        transform=ax.transAxes, ha="right", va="top",
-        fontsize=12, fontweight="bold", color="darkgreen",
-        bbox={"boxstyle": "round", "facecolor": "white", "edgecolor": "darkgreen"},
-    )
+    # Главный результат - в заголовке над осями (не перекрывает столбцы)
+    ax.set_title(
+        f"P(сессия) = {pmf[m]:.2f}      " + r"наивная $\prod p_i$" + f" = {naive_pmf[m]:.2f}",
+        fontsize=13, fontweight="bold", color="darkgreen")
+
+    handles, legend_labels = ax.get_legend_handles_labels()
+    fig.legend(handles, legend_labels, loc="outside lower center", ncol=2, fontsize=10)
     return fig
 
 
@@ -174,7 +182,7 @@ def _hours_good(q):
     q["hours_per_day"] = min(q["hours_per_day"] + 2, 12)
 
 
-# (название, "худший" сдвиг, "лучший" сдвиг, функции)
+# (название, "худший" / "лучший" сдвиг текстом, функции)
 SHIFTS = [
     ("Пропуски", "+10 / 0", _missed_bad, _missed_good),
     ("Всего билетов", "+20% / -20%", _total_bad, _total_good),
@@ -246,20 +254,26 @@ def plot_sensitivity(session_params_list, simulate):
     ax.set_xlim(low - pad, high + pad)
 
     ax.set_xlabel("Изменение P(сессия), п.п.")
-    ax.set_title(f"Чувствительность P(сессия) (базовая P = {base_p * 100:.1f}%)\n"
-                 "сдвиг применён ко всем экзаменам сразу")
+    ax.set_title(f"Базовая вероятность сессии: {base_p * 100:.1f}% "
+                 "(сдвиг применён ко всем экзаменам сразу)", fontsize=11)
     ax.grid(axis="x", linestyle="--", alpha=0.5)
     ax.set_axisbelow(True)
-    ax.legend(loc="lower right", fontsize=8)
+
+    handles, legend_labels = ax.get_legend_handles_labels()
+    fig.legend(handles, legend_labels, loc="outside lower center", ncol=2, fontsize=10)
     return fig
 
 
-# ---------- Все три графика ----------
-# Порядок совпадает с вкладками в окне: вероятности по экзаменам,
-# число сданных экзаменов, чувствительность
+# ---------- Все графики ----------
+# Порядок совпадает с вкладками в окне (PLOT_TABS в input_window.py):
+# 1) вероятности по экзаменам, 2) число сданных экзаменов, 3) чувствительность,
+# 4-6) гистограмма, зависимость от часов, тепловая карта (из visualization.py)
 def build_figures(session_params_list, results, simulate):
-    return [
+    figures = [
         plot_exam_probabilities(session_params_list, results),
         plot_count_distribution(results),
         plot_sensitivity(session_params_list, simulate),
     ]
+    figures += build_variants_figures(session_params_list, session_probability(results))
+    figures.append(build_population_figure())
+    return figures
