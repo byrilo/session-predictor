@@ -25,7 +25,8 @@ def get_exam_probability(params):
     return float(np.mean(binary_results))
 
 
-def simulate_session(session_params_list, simulations=SIMULATIONS, seed=None):
+def simulate_session(session_params_list, simulations=SIMULATIONS, seed=None,
+                     with_base_scores=False):
     """
     Прогоняет Монте-Карло для всей сессии и возвращает матрицу N x m из 0/1:
     строка - итерация, столбец - экзамен (1 - сдан). На каждой итерации
@@ -41,8 +42,9 @@ def simulate_session(session_params_list, simulations=SIMULATIONS, seed=None):
     )
 
     columns = []
+    score_columns = []
     for params in session_params_list:
-        _, binary_results, _ = monte_carlo(
+        _, binary_results, base_scores  = monte_carlo(
             subject=params["subject"],
             has_debts=params["has_debts"],
             hours_per_day=params["hours_per_day"],
@@ -53,8 +55,12 @@ def simulate_session(session_params_list, simulations=SIMULATIONS, seed=None):
             luck_values=luck_values
         )
         columns.append(binary_results)
+        score_columns.append(base_scores)
 
-    return np.column_stack(columns)
+    results = np.column_stack(columns)
+    if with_base_scores:
+        return results, np.column_stack(score_columns)
+    return results
 
 
 def calculate_session_probability(session_params_list):

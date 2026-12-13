@@ -5,6 +5,9 @@ from tkinter import ttk
 from data.subjects import SUBJECTS_DATA
 from gui.validation import SUBJECTS, validate_exam, validate_session
 
+from pathlib import Path
+ICON_PATH = Path(__file__).parent / "assets" / "icon.ico"
+
 HIGH_CHANCE_THRESHOLD = 0.75
 
 INPUT_TAB_TITLE = "Ввод экзаменов"
@@ -12,9 +15,13 @@ INPUT_TAB_TITLE = "Ввод экзаменов"
 # Названия вкладок с графиками (порядок совпадает с порядком графиков
 # в списке figures, который возвращает симуляция)
 PLOT_TABS = [
-    "Вероятности по экзаменам",
-    "Число сданных экзаменов",
-    "Чувствительность",
+    "Вероятность сдачи по экзаменам",
+    "Распределение числа сданных экзаменов",
+    "Чувствительность (торнадо)",
+    "Гистограмма: вероятность сдать сессию",
+    "Зависимость от часов подготовки",
+    "Тепловая карта: часы vs выученные билеты",
+    "Проверка модели: распределение base_score"
 ]
 
 ADVICE_PLACEHOLDER = "Добавьте экзамены и нажмите «Рассчитать»."
@@ -141,6 +148,10 @@ class InputWindow:
 
         self.root = tk.Tk()
         self.root.title("Прогноз сдачи сессии")
+        try:
+            self.root.iconbitmap(default=str(ICON_PATH))
+        except tk.TclError:
+            pass  # нет файла или система не поддерживает .ico - останется стандартная иконка
         self._maximize()
 
         # Добавленные экзамены: предмет -> проверенные параметры (порядок сохраняется)
@@ -179,11 +190,17 @@ class InputWindow:
     # Собирает главный блок с вкладками
     def _build(self):
         style = ttk.Style()
-        style.configure("TNotebook.Tab", padding=(18, 8))
+        style.layout("Hidden.TNotebook.Tab", [])
 
-        self.notebook = ttk.Notebook(self.root)
-        self.notebook.bind("<<NotebookTabChanged>>", lambda e: self._embed_current_tab())
+        self.notebook = ttk.Notebook(self.root, style="Hidden.TNotebook")
+        self.notebook.bind("<<NotebookTabChanged>>", self._on_page_changed)
         self.notebook.pack(fill="both", expand=True)
+
+        self.nav_bar = ttk.Frame(self.root, padding=(12, 6))
+        ttk.Button(self.nav_bar, text="← К вводу данных",
+                   command=self._show_input_page).pack(side="left")
+        self.nav_title = ttk.Label(self.nav_bar, font=("TkDefaultFont", 12, "bold"))
+        self.nav_title.pack(side="left", padx=16)
 
         input_tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(input_tab, text=INPUT_TAB_TITLE)
@@ -274,6 +291,17 @@ class InputWindow:
         self.status_label = tk.Label(parent, textvariable=self.status_var, anchor="w",
                                      justify="left", wraplength=480)
         self.status_label.grid(row=3, column=0, sticky="ew")
+
+        graphs_box = ttk.LabelFrame(parent, text="Графики", padding=10)
+        graphs_box.grid(row=4, column=0, sticky="ew", pady=(12, 0))
+        graphs_box.columnconfigure(0, weight=1)
+
+        self.plot_buttons = []
+        for i, title in enumerate(PLOT_TABS):
+            button = ttk.Button(graphs_box, text=title, command=lambda i=i: self._show_plot(i))
+            button.grid(row=i, column=0, sticky="ew", pady=2)
+            button.state(["disabled"])  # станут доступны после расчёта
+            self.plot_buttons.append(button)
 
     # Правая часть: таблица экзаменов, общая вероятность, советы
     def _build_right(self, parent):
@@ -475,6 +503,8 @@ class InputWindow:
         for frame in self.plot_frames:
             self._put_plot_placeholder(frame)
         self._embed_current_tab()
+        for button, fig in zip(self.plot_buttons, self._figures):
+            button.state(["!disabled"] if fig is not None else ["disabled"])
 
     # Встраивает график в открытую сейчас вкладку (первая вкладка - ввод)
     def _embed_current_tab(self):
@@ -511,6 +541,8 @@ class InputWindow:
             self._put_plot_placeholder(frame)
         self._figures = []
         self._embedded.clear()
+        for button in self.plot_buttons:
+            button.state(["disabled"])
 
     # ---------- Вспомогательное ----------
     def _set_advice(self, text):
@@ -526,6 +558,22 @@ class InputWindow:
     # Открывает окно и ждёт действий пользователя
     def run(self):
         self.root.mainloop()
+
+    def _show_input_page(self):
+        self.notebook.select(0)
+
+    def _show_plot(self, index):
+        self.notebook.select(self.plot_frames[index])
+
+    # Страница сменилась: на графиках показываем верхнюю полосу, на вводе прячем
+    def _on_page_changed(self, event=None):
+        index = self.notebook.index(self.notebook.select()) - 1  # 0 - страница ввода
+        if index < 0:
+            self.nav_bar.pack_forget()
+        else:
+            self.nav_title.configure(text=PLOT_TABS[index])
+            self.nav_bar.pack(side="top", fill="x", before=self.notebook)
+        self._embed_current_tab()
 
 
 # Запуск окна для проверки
